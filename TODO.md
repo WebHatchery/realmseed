@@ -1,4 +1,24 @@
-# TODO
+# Realmseed TODO
 
-- [ ] Review final captures in docs/verification/ at 1280x720 and 800x560, especially compact inspector/active issues, event/ending panels and completed effects; fix clipping or overlap.
-- [ ] Verify browser pointer and touch interactions at minimum size: guidance dismissal and Help reopening, site/event Details, focus selection, history/completed paging, and ending Restart/Title.
+Reviewed 2026-11-16 against the current source and project plans. Agent-only work,
+ordered by priority: P1 fixes/reliability, then P2 improvements. Verification uses
+local builds and agent-driven input; investigation items are not confirmed bugs.
+
+- [ ] **P1 — Finish compact inspector and event layout verification.** Use existing fixtures for
+  `src/ui/panel/`, `event.rs`, `endgame.rs`, and `season_report.rs` at 1280x720 and 800x560. Fix
+  reproduced clipping of active issues, long choices, completed effects, and ending actions.
+
+- [ ] **P1 — Exercise disclosure and focus controls with agent input.** In a local browser build,
+  verify guidance dismissal/Help reopening, site/event Details, focus selection, and
+  history/completed paging. Prevent releases from activating the map beneath a panel and preserve
+  selection after resize.
+
+- [ ] **P2 — Verify the full 80-season campaign and recovery path.** Use reproducible council
+  choices and local input to reach success/failure endings, save/reload around events, and
+  cancel/confirm Restart or Title. Diagnose inaccessible mandatory decisions or duplicated seasonal
+  effects.
+
+- [ ] **P2 — Update the cleanup evidence from the current build.** Reconcile
+  `docs/ui-cleanup-verification.md` and `docs/ui-subtraction-audit.md` after the checks, replacing
+  equivalent images and listing concrete remaining defects instead of reopening completed disclosure
+  work.
