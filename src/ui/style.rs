@@ -5,7 +5,7 @@ use macroquad_toolkit::prelude::ButtonTone;
 use macroquad_toolkit::prelude::*;
 use macroquad_toolkit::ui::draw_ui_text_ex;
 use macroquad_toolkit::ui::HoverTooltip;
-use macroquad_toolkit::ui::RectExt;
+use macroquad_toolkit::ui::{RectExt, VirtualUi};
 
 pub(super) const INK: Color = Color::new(0.015, 0.026, 0.030, 1.0);
 pub(super) const PANEL: Color = Color::new(0.026, 0.045, 0.047, 0.94);
@@ -86,28 +86,28 @@ pub(super) fn hover_tooltip(
     pointer: Pointer,
 ) {
     if pointer.hovering_over(hover_rect) {
-        tooltip.hover(id, text, tooltip_anchor(hover_rect), get_time());
+        let anchor = vec2(hover_rect.center().x - 150.0, hover_rect.bottom() + 6.0);
+        let screen_anchor =
+            (anchor * super::screen_fit::scale() - vec2(14.0, 14.0)).max(vec2(6.0, 6.0));
+        tooltip.hover(id, text, screen_anchor, get_time());
     }
 }
 
-pub(super) fn draw_tooltip_overlay(tooltip: &mut HoverTooltip) {
+pub(super) fn draw_tooltip_overlay(tooltip: &mut HoverTooltip, viewport: &VirtualUi) {
+    let scale = viewport.scale;
     let tooltip_style = TooltipStyle {
         background: Color::new(0.020, 0.030, 0.032, 0.94),
         border: with_alpha(GOLD, 0.78),
         text: TEXT,
-        padding: 7.0,
-        max_width: 300.0,
-        font_size: 13.0,
-        line_gap: 2.0,
+        padding: 7.0 * scale,
+        max_width: 300.0 * scale,
+        font_size: 13.0 * scale,
+        line_gap: 2.0 * scale,
     };
+    // The toolkit tooltip clamps its box in window coordinates.
+    end_virtual_ui_frame();
     tooltip.draw(&tooltip_style, None, get_time());
-}
-
-fn tooltip_anchor(rect: Rect) -> Vec2 {
-    let max_width = 300.0;
-    let x = (rect.x + rect.w * 0.5 - max_width * 0.5 - 14.0)
-        .clamp(6.0, (screen_width() - max_width - 20.0).max(6.0));
-    vec2(x, rect.bottom() + 6.0)
+    viewport.begin();
 }
 
 pub(super) fn draw_button_frame(

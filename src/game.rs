@@ -17,10 +17,8 @@ use macroquad_toolkit::persistence::{
     delete_slot, get_save_slots, load_from_slot_with_migration, save_to_slot_with_version,
     slot_exists,
 };
-use macroquad_toolkit::prelude::{
-    begin_virtual_ui_frame, dark, end_virtual_ui_frame, InputState, Pointer, TouchGesture,
-};
-use macroquad_toolkit::ui::HoverTooltip;
+use macroquad_toolkit::prelude::{dark, end_virtual_ui_frame, InputState, Pointer, TouchGesture};
+use macroquad_toolkit::ui::{end_frame_neighbours, HoverTooltip, VirtualUi};
 
 mod actions;
 mod capture;
@@ -104,7 +102,7 @@ impl Game {
             vec2(0.0, 0.0),
             1.25,
             Camera2DConfig {
-                drag_button: Some(MouseButton::Right),
+                mouse_drag_enabled: false,
                 min_zoom: 0.80,
                 max_zoom: 2.60,
                 bounds: Some(CameraBounds::new(vec2(-520.0, -360.0), vec2(520.0, 360.0))),
@@ -155,7 +153,13 @@ impl Game {
         capture::begin_capture_scene(self, scene);
     }
 
-    pub fn update(&mut self, dt: f32) {
+    pub fn frame(&mut self, dt: f32) {
+        let viewport = ui::screen_fit();
+        self.update(dt, &viewport);
+        self.draw(&viewport);
+    }
+
+    fn update(&mut self, dt: f32, viewport: &VirtualUi) {
         self.notifications.update(dt);
 
         let input = InputState::capture();
@@ -214,11 +218,15 @@ impl Game {
                     }
                 } else if !modal_open {
                     if touch_frame.claimed {
-                        self.camera
-                            .pan(-touch_frame.pan / (self.camera.zoom * 0.92).max(0.0001));
+                        self.pan_map(touch_frame.pan / viewport.scale);
                         if (touch_frame.scale - 1.0).abs() > f32::EPSILON {
                             self.zoom_map(touch_frame.scale);
                         }
+                    } else if is_mouse_button_down(MouseButton::Right)
+                        && !is_mouse_button_pressed(MouseButton::Right)
+                    {
+                        let logical_size = vec2(viewport.logical_width, viewport.logical_height);
+                        self.pan_map(-mouse_delta_position() * logical_size * 0.5);
                     }
                     if input.space_pressed {
                         self.events.push(UiAction::AdvanceSeason);
@@ -261,9 +269,9 @@ impl Game {
         }
     }
 
-    pub fn draw(&mut self) {
+    fn draw(&mut self, virtual_ui: &VirtualUi) {
         clear_background(dark::BACKGROUND);
-        let virtual_ui = begin_virtual_ui_frame(screen_width().max(1.0), screen_height().max(1.0));
+        virtual_ui.begin();
         let pointer = Pointer::read(|point| virtual_ui.screen_to_ui(point));
         let actions = match self.screen {
             GameScreen::Title => ui::draw_title_menu(MenuContext {
@@ -272,7 +280,7 @@ impl Game {
                 save_exists: self.save_exists,
                 fullscreen: self.fullscreen,
                 pointer,
-                ui: &virtual_ui,
+                ui: virtual_ui,
             }),
             GameScreen::Settings(_) => ui::draw_settings_page(MenuContext {
                 data: &self.data,
@@ -280,7 +288,7 @@ impl Game {
                 save_exists: self.save_exists,
                 fullscreen: self.fullscreen,
                 pointer,
-                ui: &virtual_ui,
+                ui: virtual_ui,
             }),
             GameScreen::Playing | GameScreen::PauseMenu => {
                 let paused = matches!(self.screen, GameScreen::PauseMenu);
@@ -319,7 +327,7 @@ impl Game {
                     input_blocked: paused,
                     touch_claimed: self.touch_claimed,
                     pointer,
-                    ui: &virtual_ui,
+                    ui: virtual_ui,
                 };
 
                 let mut actions = ui::draw_game_ui(ctx, &mut self.hover_tooltip);
@@ -329,26 +337,26 @@ impl Game {
                         save_exists: self.save_exists,
                         pending_exit_warning: self.pending_exit_warning,
                         pointer,
-                        ui: &virtual_ui,
+                        ui: virtual_ui,
                     }));
                 }
                 actions
             }
         };
+        self.draw_bottom_message(virtual_ui);
         end_virtual_ui_frame();
+        end_frame_neighbours();
 
         for action in actions {
             self.events.push(action);
         }
-
-        self.draw_bottom_message();
     }
 
-    fn draw_bottom_message(&self) {
+    fn draw_bottom_message(&self, viewport: &VirtualUi) {
         let Some(notification) = self.notifications.get_notifications().last() else {
             return;
         };
-        let width = (screen_width() - 32.0).clamp(300.0, 620.0);
+        let width = (viewport.logical_width - 32.0).clamp(300.0, 620.0);
         let config = NotificationRenderConfig {
             width,
             row_height: 40.0,
@@ -360,8 +368,8 @@ impl Game {
         };
         draw_notification(
             notification,
-            (screen_width() - width) * 0.5,
-            screen_height() - 58.0,
+            (viewport.logical_width - width) * 0.5,
+            viewport.logical_height - 58.0,
             &config,
         );
     }
@@ -428,6 +436,10 @@ impl Game {
     {
         let result = action(&mut self.session, &self.data);
         self.notify_warning_result(result);
+    }
+
+    fn pan_map(&mut self, delta: Vec2) {
+        self.camera.pan(-delta / (self.camera.zoom * 0.92));
     }
 
     fn zoom_map(&mut self, factor: f32) {

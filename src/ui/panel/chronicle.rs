@@ -1,6 +1,6 @@
 //! Chronicle overlay listing recent realm history entries.
 
-use crate::ui::{style, virtual_button, UiAction, UiContext};
+use crate::ui::{control_hit_area, style, virtual_button, UiAction, UiContext};
 use macroquad::prelude::*;
 use macroquad_toolkit::prelude::*;
 use macroquad_toolkit::ui::draw_ui_text_ex;
@@ -54,7 +54,9 @@ pub(in crate::ui) fn draw_chronicle_overlay(ctx: &UiContext<'_>, actions: &mut V
         let row_rect = Rect::new(content.x, y - 8.0, content.w, 62.0);
         if entry.site_id.is_some()
             && ctx.action_review.is_none()
-            && ctx.pointer.released_on(touch_area(row_rect))
+            && ctx
+                .pointer
+                .released_on(control_hit_area(row_rect, ctx.pointer))
         {
             if let Some(site_id) = &entry.site_id {
                 actions.push(UiAction::SelectSite(site_id.clone()));

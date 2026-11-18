@@ -2,15 +2,10 @@
 
 use macroquad::prelude::*;
 use macroquad_toolkit::capture;
-use realmseed::{game::Game, ui};
+use realmseed::game::Game;
 
 fn window_conf() -> Conf {
-    capture::capture_window_conf(
-        "REALMSEED",
-        "Realmseed",
-        ui::LOGICAL_WIDTH as i32,
-        ui::LOGICAL_HEIGHT as i32,
-    )
+    capture::capture_window_conf("REALMSEED", "Realmseed", 1600, 900)
 }
 
 #[macroquad::main(window_conf)]
@@ -23,8 +18,7 @@ async fn main() {
         for config in configs {
             game.begin_capture_scene(&config.scene);
             capture::run_capture_once(&config, |dt| {
-                game.update(dt);
-                game.draw();
+                game.frame(dt);
             })
             .await;
         }
@@ -33,8 +27,7 @@ async fn main() {
 
     loop {
         let dt = get_frame_time().min(0.1);
-        game.update(dt);
-        game.draw();
+        game.frame(dt);
         next_frame().await;
     }
 }

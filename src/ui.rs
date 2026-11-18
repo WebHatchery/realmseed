@@ -17,6 +17,7 @@ mod menu;
 mod panel;
 mod reading;
 mod routes;
+mod screen_fit;
 pub use reading::ReadingView;
 mod season_report;
 mod style;
@@ -25,10 +26,9 @@ use crate::data::{GameData, ResourceStock};
 use crate::state::GameSession;
 use macroquad::prelude::*;
 use macroquad_toolkit::prelude::*;
-use macroquad_toolkit::ui::{HoverTooltip, VirtualUi};
+use macroquad_toolkit::ui::{note_neighbour, touch_area_for_scale, HoverTooltip, VirtualUi};
 
-pub const LOGICAL_WIDTH: f32 = 1280.0;
-pub const LOGICAL_HEIGHT: f32 = 720.0;
+pub(crate) use screen_fit::screen_fit;
 
 const MARGIN: f32 = 12.0;
 const COMPACT_MARGIN: f32 = 12.0;
@@ -217,7 +217,7 @@ pub fn draw_pause_menu(ctx: PauseMenuContext<'_>) -> Vec<UiAction> {
 
 pub fn draw_game_ui(ctx: UiContext<'_>, tooltip: &mut HoverTooltip) -> Vec<UiAction> {
     let mut actions = Vec::new();
-    if !supports_gameplay_viewport(&ctx) {
+    if !screen_fit::supports_play(screen_width(), screen_height()) {
         draw_viewport_message(&ctx);
         return actions;
     }
@@ -244,10 +244,7 @@ pub fn draw_game_ui(ctx: UiContext<'_>, tooltip: &mut HoverTooltip) -> Vec<UiAct
     map::draw_map_panel(&ctx, tooltip, input_enabled, &mut actions);
     panel::draw_side_panel(&ctx, tooltip, input_enabled, &mut actions);
     advisor::draw_council_footer(&ctx, input_enabled, &mut actions);
-    // The close strategic projection intentionally extends beyond its viewport
-    // while panning. Repaint the fixed header last so its chrome stays crisp.
-    draw_header(&ctx);
-    style::draw_tooltip_overlay(tooltip);
+    style::draw_tooltip_overlay(tooltip, ctx.ui);
 
     if endgame_open {
         endgame::draw_endgame_summary(&ctx, &mut actions);
@@ -467,7 +464,7 @@ pub(super) fn virtual_button(
     tone: ButtonTone,
     pointer: Pointer,
 ) -> bool {
-    let hit_rect = touch_area(rect);
+    let hit_rect = control_hit_area(rect, pointer);
     let hovered = enabled && pointer.hovering_over(rect);
     let pressed = enabled && pointer.pressing(hit_rect);
     let activated = enabled && pointer.released_on(hit_rect);
@@ -502,7 +499,7 @@ pub(super) fn inspectable_button(
     tone: ButtonTone,
     pointer: Pointer,
 ) -> bool {
-    let hit_rect = touch_area(rect);
+    let hit_rect = control_hit_area(rect, pointer);
     let hovered = input_enabled && pointer.hovering_over(rect);
     let pressed = input_enabled && pointer.pressing(hit_rect);
     let activated = input_enabled && pointer.released_on(hit_rect);
@@ -537,7 +534,7 @@ pub(super) fn virtual_icon_button(
     tone: ButtonTone,
     pointer: Pointer,
 ) -> bool {
-    let hit_rect = touch_area(rect);
+    let hit_rect = control_hit_area(rect, pointer);
     let hovered = enabled && pointer.hovering_over(rect);
     let pressed = enabled && pointer.pressing(hit_rect);
     let activated = enabled && pointer.released_on(hit_rect);
@@ -586,6 +583,15 @@ pub(super) fn virtual_icon_button(
 
 pub(super) fn color_from_array(color: [f32; 4]) -> Color {
     Color::new(color[0], color[1], color[2], color[3])
+}
+
+pub(super) fn control_hit_area(rect: Rect, pointer: Pointer) -> Rect {
+    note_neighbour(rect);
+    if pointer.hovering {
+        rect
+    } else {
+        touch_area_for_scale(rect, screen_fit::scale())
+    }
 }
 
 pub(super) fn screen_rect(ctx: &UiContext<'_>) -> Rect {
@@ -679,10 +685,6 @@ fn footer_height(ctx: &UiContext<'_>) -> f32 {
     } else {
         FOOTER_HEIGHT
     }
-}
-
-pub(super) fn supports_gameplay_viewport(ctx: &UiContext<'_>) -> bool {
-    ctx.ui.logical_width >= MIN_PLAY_WIDTH && ctx.ui.logical_height >= MIN_PLAY_HEIGHT
 }
 
 fn draw_viewport_message(ctx: &UiContext<'_>) {

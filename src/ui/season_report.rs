@@ -1,6 +1,6 @@
 //! Retrievable, prioritized result of the most recent season advance.
 
-use super::{style, UiAction, UiContext};
+use super::{control_hit_area, style, UiAction, UiContext};
 use macroquad::prelude::*;
 use macroquad_toolkit::prelude::*;
 use macroquad_toolkit::ui::draw_ui_text_ex;
@@ -85,7 +85,11 @@ pub(super) fn draw_season_report(ctx: &UiContext<'_>, actions: &mut Vec<UiAction
             style::TEXT,
         );
         if let Some(site_id) = &row.site_id {
-            if ctx.action_review.is_none() && ctx.pointer.released_on(touch_area(row_rect)) {
+            if ctx.action_review.is_none()
+                && ctx
+                    .pointer
+                    .released_on(control_hit_area(row_rect, ctx.pointer))
+            {
                 actions.push(UiAction::SelectSite(site_id.clone()));
                 actions.push(UiAction::ToggleSeasonReport);
             }

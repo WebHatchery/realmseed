@@ -111,12 +111,15 @@ opens generic explanations from events or Help. The ending shows one score and
 one set of legacy facts, with Restart and Title always reachable. Lost settlements and final-tier cities
 retain their status without presenting an impossible upgrade.
 
-The normal baseline is 1280×720. The minimum supported play area is landscape
-800×560; the compact layout keeps the map as the main surface and places the
-selected-site panel at its right edge. Smaller windows and portrait canvases
-show a readable orientation/size message instead of rendering overlapping
-controls. Touch targets use visible spacing and labels; mouse and keyboard
-shortcuts remain supplementary.
+The layout targets 1920×1080, with a 1600×900 default desktop window. From
+1280×720 through 1920×1080, each layout unit occupies one window pixel, giving
+the map and inspector more room as the window grows. Above 1920×1080, the UI
+scales proportionally to the limiting dimension. Below 1280×720, the UI scales
+down to 85% and the layout can compact further to keep controls readable.
+The minimum supported play area is landscape 800×560. The compact layout
+keeps the map as the main surface and the site inspector at its right edge.
+Canvases below either minimum dimension show an orientation and size message.
+Mouse and keyboard shortcuts supplement the visible touch controls.
 
 ## Current Prototype
 

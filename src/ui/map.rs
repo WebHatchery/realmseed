@@ -10,7 +10,6 @@ use macroquad::prelude::*;
 use macroquad_toolkit::prelude::*;
 use macroquad_toolkit::ui::draw_ui_text_ex;
 use macroquad_toolkit::ui::HoverTooltip;
-use macroquad_toolkit::ui::RectExt;
 
 pub(super) fn draw_map_panel(
     ctx: &UiContext<'_>,
@@ -21,14 +20,16 @@ pub(super) fn draw_map_panel(
     let rect = map_panel_rect(ctx);
     draw_map_backdrop(rect);
 
-    let map_rect = rect.inset(0.0);
-    let view = MapView::new(ctx, map_rect);
-    map_terrain::draw_terrain(ctx, &view);
-    draw_map_overlay(ctx, &view);
-    draw_region_labels(ctx, &view);
-    draw_roads(ctx, &view);
-    map_sites::draw_sites(ctx, &view);
-    draw_map_vignette(map_rect);
+    let view = MapView::new(ctx, rect);
+    ctx.ui.with_clip(rect, || {
+        map_terrain::draw_terrain(ctx, &view);
+        draw_map_overlay(ctx, &view);
+        draw_region_labels(ctx, &view);
+        draw_roads(ctx, &view);
+        map_sites::draw_sites(ctx, &view);
+        draw_map_vignette(rect);
+    });
+    let action_count = actions.len();
     draw_overlay_tabs(ctx, rect, ctx.pointer, input_enabled, actions);
     draw_map_controls(rect, ctx.pointer, input_enabled, actions);
     if !ctx.guidance_dismissed {
@@ -44,7 +45,7 @@ pub(super) fn draw_map_panel(
         }
     }
 
-    if input_enabled && ctx.pointer.released {
+    if input_enabled && ctx.pointer.released && actions.len() == action_count {
         if let Some(site_id) = map_sites::picked_site_id(ctx, &view, ctx.pointer.position) {
             actions.push(UiAction::SelectSite(site_id));
         }
@@ -55,13 +56,7 @@ pub(super) fn draw_map_panel(
         MapOverlay::Supply => ctx.data.text("ui.map_supply_hint"),
         MapOverlay::Danger => ctx.data.text("ui.map_danger_hint"),
     };
-    style::hover_tooltip(
-        tooltip,
-        "map_overlay_hint",
-        map_rect,
-        &mode_hint,
-        ctx.pointer,
-    );
+    style::hover_tooltip(tooltip, "map_overlay_hint", rect, &mode_hint, ctx.pointer);
 }
 
 fn draw_map_controls(
@@ -437,7 +432,8 @@ pub(super) struct MapView {
 
 impl MapView {
     fn new(ctx: &UiContext<'_>, rect: Rect) -> Self {
-        let tile_size = (rect.h / 39.0 * ctx.camera_zoom).clamp(11.0, 25.0);
+        let base_tile_size = (rect.h / 39.0).clamp(11.0, 20.0);
+        let tile_size = (base_tile_size * ctx.camera_zoom).max(11.0);
         let axis_x = vec2(tile_size * 0.88, tile_size * 0.17);
         let axis_y = vec2(-tile_size * 0.28, tile_size * 0.86);
         let map_center = axis_x * (ctx.data.terrain.width as f32 * 0.5)
