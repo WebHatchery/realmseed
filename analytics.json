@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "endpoint": "https://webhatchery.au/game_analytics/api/v1/events",
+  "game": "realmseed",
+  "write_key": "hs-431e37a0c29871a96c273e0a267b92122b8bceb6e947d0a0"
+}

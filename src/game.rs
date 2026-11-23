@@ -75,6 +75,10 @@ enum SettingsReturn {
 const SAVE_WARNING_WINDOW_SECS: f64 = 60.0;
 
 impl Game {
+    pub fn analytics_playing(&self) -> bool {
+        self.screen == GameScreen::Playing
+    }
+
     pub async fn new() -> Self {
         let data = GameData::load().unwrap_or_else(|err| {
             panic!("Realmseed embedded data failed to load: {}", err);
