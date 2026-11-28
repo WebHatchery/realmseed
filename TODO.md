@@ -4,9 +4,10 @@ Reviewed 2026-11-16 against the current source and project plans. Agent-only wor
 ordered by priority: P1 fixes/reliability, then P2 improvements. Verification uses
 local builds and agent-driven input; investigation items are not confirmed bugs.
 
-- [ ] **P1 — Finish compact inspector and event layout verification.** Use existing fixtures for
-  `src/ui/panel/`, `event.rs`, `endgame.rs`, and `season_report.rs` at 1280x720 and 800x560. Fix
-  reproduced clipping of active issues, long choices, completed effects, and ending actions.
+- [ ] **P1 — Finish inspector and event layout verification.** At 1920x1080, exercise long event
+  choices, dense active issues and completed effects, and ending actions with agent input. Fix
+  reproduced clipping or inaccessible controls. Ordinary seeded states were visually reviewed;
+  captures alone do not establish interaction or dense/long-content coverage.
 
 - [ ] **P1 — Exercise disclosure and focus controls with agent input.** In a local browser build,
   verify guidance dismissal/Help reopening, site/event Details, focus selection, and

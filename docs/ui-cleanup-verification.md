@@ -1,5 +1,23 @@
 # UI cleanup verification
 
+## Current 1920x1080 fixture review (2026-11-29)
+
+The current checkout's shared hidden capture wrapper rendered `details`, `event`,
+`event_details`, `frontier_issues`, `completed`, `report`, and `ending` at
+1920x1080. The processes exited successfully, and the corresponding
+`verification/ui_*.png` images were inspected. In these ordinary seeded states,
+the event choices, one active issue, completed-project effect, report, and ending
+actions were visible without apparent clipping. The site and event detail panels
+and completed-project pager were also visible; those reading views use a plain
+background in the captured state.
+
+These are static captures, not input or full-content verification. Long event
+choices, dense issues and completed effects, pagination, closing/reopening panels,
+and ending actions still need agent-driven interaction at 1920x1080. No browser,
+physical touch, campaign playthrough, or publishing was performed in this check.
+The dated smaller-viewport evidence below is historical and is not a request to
+review other resolutions under the current task.
+
 ## Gameplay hierarchy
 
 Reviewed native gameplay captures at 1280×720 (`verification/ui_gameplay.png`)
