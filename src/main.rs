@@ -5,7 +5,7 @@ use macroquad_toolkit::capture;
 use realmseed::game::Game;
 
 fn window_conf() -> Conf {
-    capture::capture_window_conf("REALMSEED", "Realmseed", 1600, 900)
+    capture::capture_window_conf("REALMSEED", "Realmseed", 1920, 1080)
 }
 
 #[macroquad::main(window_conf)]
