@@ -1,10 +1,10 @@
-//! Title, pause, and settings menu rendering.
+//! Title menu and the save-before-leaving prompt. Pause and settings are
+//! the shared toolkit menu.
 
-use super::{style, virtual_button, ExitWarningTarget, MenuContext, PauseMenuContext, UiAction};
+use super::{style, virtual_button, ExitWarningContext, MenuContext, UiAction};
 use crate::data::GameData;
 use macroquad::prelude::*;
 use macroquad_toolkit::prelude::*;
-use macroquad_toolkit::ui::RectExt;
 
 pub(super) fn draw_title_menu(ctx: MenuContext<'_>) -> Vec<UiAction> {
     let mut actions = Vec::new();
@@ -19,108 +19,10 @@ pub(super) fn draw_title_menu(ctx: MenuContext<'_>) -> Vec<UiAction> {
     actions
 }
 
-pub(super) fn draw_settings_page(ctx: MenuContext<'_>) -> Vec<UiAction> {
+pub(super) fn draw_exit_warning(ctx: ExitWarningContext<'_>) -> Vec<UiAction> {
     let mut actions = Vec::new();
     let screen = Rect::new(0.0, 0.0, ctx.ui.logical_width, ctx.ui.logical_height);
-
-    draw_title_background(screen, ctx.title_texture);
-    draw_rectangle(
-        screen.x,
-        screen.y,
-        screen.w,
-        screen.h,
-        Color::new(0.006, 0.014, 0.016, 0.88),
-    );
-
-    let content = Rect::new(
-        (screen.w - 520.0).max(24.0) * 0.5,
-        78.0,
-        520.0_f32.min(screen.w - 48.0),
-        screen.h - 156.0,
-    );
-    draw_text_centered_in_box_ex(
-        &ctx.data.text("ui.settings"),
-        content.x,
-        content.y,
-        content.w,
-        48.0,
-        TextStyle::new(34.0, style::TEXT_BRIGHT),
-    );
-    style::draw_divider(content.x, content.y + 72.0, content.w);
-
-    let toggle_rect = Rect::new(content.x + 80.0, content.y + 122.0, content.w - 160.0, 48.0);
-    let toggle_text = if ctx.fullscreen {
-        ctx.data.text("ui.fullscreen_on")
-    } else {
-        ctx.data.text("ui.fullscreen_off")
-    };
-    if virtual_button(
-        toggle_rect,
-        &toggle_text,
-        true,
-        ButtonTone::Primary,
-        ctx.pointer,
-    ) {
-        actions.push(UiAction::ToggleFullscreen);
-    }
-
-    let back_rect = Rect::new(
-        content.x + 130.0,
-        content.bottom() - 74.0,
-        content.w - 260.0,
-        44.0,
-    );
-    if virtual_button(
-        back_rect,
-        &ctx.data.text("ui.back"),
-        true,
-        ButtonTone::Secondary,
-        ctx.pointer,
-    ) {
-        actions.push(UiAction::CloseSettings);
-    }
-
-    actions
-}
-
-pub(super) fn draw_pause_menu(ctx: PauseMenuContext<'_>) -> Vec<UiAction> {
-    let mut actions = Vec::new();
-    let screen = Rect::new(0.0, 0.0, ctx.ui.logical_width, ctx.ui.logical_height);
-
-    draw_rectangle(
-        screen.x,
-        screen.y,
-        screen.w,
-        screen.h,
-        Color::new(0.006, 0.012, 0.014, 0.70),
-    );
-
-    let menu = pause_menu_rect(screen);
-    style::draw_panel(menu);
-    draw_text_centered_in_box_ex(
-        &ctx.data.text("ui.paused"),
-        menu.x,
-        menu.y + 20.0,
-        menu.w,
-        42.0,
-        TextStyle::new(31.0, style::TEXT_BRIGHT),
-    );
-    style::draw_divider(menu.x + 28.0, menu.y + 76.0, menu.w - 56.0);
-
-    if ctx.pending_exit_warning.is_none() {
-        draw_pause_buttons(
-            ctx.data,
-            menu.inset(30.0),
-            ctx.pointer,
-            ctx.save_exists,
-            &mut actions,
-        );
-    }
-
-    if let Some(target) = ctx.pending_exit_warning {
-        draw_exit_warning(ctx.data, screen, ctx.pointer, target, &mut actions);
-    }
-
+    draw_exit_warning_panel(ctx.data, screen, ctx.pointer, &mut actions);
     actions
 }
 
@@ -245,87 +147,10 @@ fn draw_menu_buttons(
     }
 }
 
-fn pause_menu_rect(screen: Rect) -> Rect {
-    let (button_h, gap) = menu_metrics(screen);
-    let width = (screen.w * 0.34).clamp(330.0, 430.0);
-    let height = 126.0 + button_h * 6.0 + gap * 5.0;
-    Rect::new(
-        screen.x + (screen.w - width) * 0.5,
-        screen.y + (screen.h - height) * 0.5,
-        width,
-        height,
-    )
-}
-
-fn draw_pause_buttons(
-    data: &GameData,
-    rect: Rect,
-    pointer: Pointer,
-    save_exists: bool,
-    actions: &mut Vec<UiAction>,
-) {
-    let button_h = if rect.h < 310.0 { 31.0 } else { 42.0 };
-    let gap = if rect.h < 310.0 { 5.0 } else { 10.0 };
-    let mut y = rect.y + 70.0;
-
-    let buttons = [
-        (
-            data.text("ui.resume"),
-            true,
-            ButtonTone::Secondary,
-            UiAction::ClosePauseMenu,
-        ),
-        (
-            data.text("ui.save"),
-            true,
-            ButtonTone::Primary,
-            UiAction::Save,
-        ),
-        (
-            data.text("ui.load"),
-            save_exists,
-            ButtonTone::Secondary,
-            UiAction::Load,
-        ),
-        (
-            data.text("ui.settings"),
-            true,
-            ButtonTone::Secondary,
-            UiAction::OpenSettings,
-        ),
-        (
-            data.text("ui.title"),
-            true,
-            ButtonTone::Secondary,
-            UiAction::ReturnToTitle,
-        ),
-        (
-            data.text("ui.exit"),
-            true,
-            ButtonTone::Danger,
-            UiAction::ExitGame,
-        ),
-    ];
-
-    for (label, enabled, tone, action) in buttons {
-        if virtual_button(
-            Rect::new(rect.x, y, rect.w, button_h),
-            &label,
-            enabled,
-            tone,
-            pointer,
-        ) {
-            actions.push(action);
-        }
-        y += button_h + gap;
-    }
-}
-
-fn draw_exit_warning(
+fn draw_exit_warning_panel(
     data: &GameData,
     screen: Rect,
     pointer: Pointer,
-    target: ExitWarningTarget,
     actions: &mut Vec<UiAction>,
 ) {
     draw_rectangle(
@@ -355,10 +180,7 @@ fn draw_exit_warning(
     );
     style::draw_divider(rect.x + 28.0, rect.y + 72.0, rect.w - 56.0);
 
-    let body = match target {
-        ExitWarningTarget::Title => data.text("ui.save_warning_title"),
-        ExitWarningTarget::ExitGame => data.text("ui.save_warning_exit"),
-    };
+    let body = data.text("ui.save_warning_title");
     draw_text_block(
         &body,
         rect.x + 34.0,
@@ -381,10 +203,7 @@ fn draw_exit_warning(
     ) {
         actions.push(UiAction::SaveAndConfirmPendingExit);
     }
-    let anyway_label = match target {
-        ExitWarningTarget::Title => data.text("ui.title_anyway"),
-        ExitWarningTarget::ExitGame => data.text("ui.exit_anyway"),
-    };
+    let anyway_label = data.text("ui.title_anyway");
     if virtual_button(
         Rect::new(rect.x + 34.0 + button_w, y, button_w, 40.0),
         &anyway_label,

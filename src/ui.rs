@@ -46,12 +46,8 @@ pub enum UiAction {
     NewGame,
     ContinueGame,
     OpenSettings,
-    CloseSettings,
     OpenPauseMenu,
-    ClosePauseMenu,
-    ToggleFullscreen,
     ExitGame,
-    ReturnToTitle,
     ConfirmPendingExit,
     CancelPendingExit,
     SaveAndConfirmPendingExit,
@@ -184,35 +180,23 @@ pub struct MenuContext<'a> {
     pub data: &'a GameData,
     pub title_texture: Option<&'a Texture2D>,
     pub save_exists: bool,
-    pub fullscreen: bool,
     pub pointer: Pointer,
     pub ui: &'a VirtualUi,
 }
 
-pub struct PauseMenuContext<'a> {
+/// The "save before returning to the title?" prompt shown over the realm.
+pub struct ExitWarningContext<'a> {
     pub data: &'a GameData,
-    pub save_exists: bool,
-    pub pending_exit_warning: Option<ExitWarningTarget>,
     pub pointer: Pointer,
     pub ui: &'a VirtualUi,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ExitWarningTarget {
-    Title,
-    ExitGame,
 }
 
 pub fn draw_title_menu(ctx: MenuContext<'_>) -> Vec<UiAction> {
     menu::draw_title_menu(ctx)
 }
 
-pub fn draw_settings_page(ctx: MenuContext<'_>) -> Vec<UiAction> {
-    menu::draw_settings_page(ctx)
-}
-
-pub fn draw_pause_menu(ctx: PauseMenuContext<'_>) -> Vec<UiAction> {
-    menu::draw_pause_menu(ctx)
+pub fn draw_exit_warning(ctx: ExitWarningContext<'_>) -> Vec<UiAction> {
+    menu::draw_exit_warning(ctx)
 }
 
 pub fn draw_game_ui(ctx: UiContext<'_>, tooltip: &mut HoverTooltip) -> Vec<UiAction> {

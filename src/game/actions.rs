@@ -1,9 +1,9 @@
 //! Dispatch UI intents and gameplay commands.
 
-use super::{Game, GameScreen, SettingsReturn};
+use super::{Game, GameScreen};
 use crate::state::GameSession;
-use crate::ui::{ExitWarningTarget, FactionView, UiAction};
-use macroquad::prelude::set_fullscreen;
+use crate::ui::{FactionView, UiAction};
+use macroquad_toolkit::menu;
 
 impl Game {
     pub(super) fn apply_action(&mut self, action: UiAction) {
@@ -38,7 +38,7 @@ impl Game {
                 self.show_frontier_details = false;
                 self.action_review = None;
                 self.screen = GameScreen::Playing;
-                self.pending_exit_warning = None;
+                self.exit_warning = false;
                 self.last_save_at = None;
                 self.notifications.info(self.data.text("game.started"));
             }
@@ -53,73 +53,32 @@ impl Game {
                     self.show_realm_summary = false;
                     self.show_frontier_details = false;
                     self.action_review = None;
-                    self.pending_exit_warning = None;
+                    self.exit_warning = false;
                 }
             }
-            UiAction::OpenSettings => {
-                let return_to = if matches!(self.screen, GameScreen::PauseMenu) {
-                    SettingsReturn::PauseMenu
-                } else {
-                    SettingsReturn::Title
-                };
-                self.pending_exit_warning = None;
-                self.screen = GameScreen::Settings(return_to);
-            }
-            UiAction::CloseSettings => {
-                self.screen = match self.screen {
-                    GameScreen::Settings(SettingsReturn::PauseMenu) => GameScreen::PauseMenu,
-                    _ => GameScreen::Title,
-                };
-            }
-            UiAction::OpenPauseMenu => {
-                if matches!(self.screen, GameScreen::Playing) {
-                    self.pending_exit_warning = None;
-                    self.screen = GameScreen::PauseMenu;
-                }
-            }
-            UiAction::ClosePauseMenu => {
-                if matches!(self.screen, GameScreen::PauseMenu) {
-                    self.pending_exit_warning = None;
-                    self.screen = GameScreen::Playing;
-                }
-            }
-            UiAction::ToggleFullscreen => {
-                self.fullscreen = !self.fullscreen;
-                set_fullscreen(self.fullscreen);
-            }
-            UiAction::ExitGame => {
-                if matches!(self.screen, GameScreen::PauseMenu) {
-                    self.request_guarded_exit(ExitWarningTarget::ExitGame);
-                } else {
-                    macroquad::miniquad::window::request_quit();
-                }
-            }
-            UiAction::ReturnToTitle => {
-                self.request_guarded_exit(ExitWarningTarget::Title);
-            }
-            UiAction::ConfirmPendingExit => {
-                self.complete_pending_exit();
-            }
+            UiAction::OpenSettings => menu::open_settings(),
+            UiAction::OpenPauseMenu => menu::open(),
+            UiAction::ExitGame => menu::quit_game(),
+            UiAction::ConfirmPendingExit => self.return_to_title(),
             UiAction::CancelPendingExit => {
-                self.pending_exit_warning = None;
+                self.exit_warning = false;
             }
             UiAction::SaveAndConfirmPendingExit => {
                 if self.save_game() {
-                    self.complete_pending_exit();
+                    self.return_to_title();
                 }
             }
             UiAction::Save => {
                 self.save_game();
             }
             UiAction::Load => {
-                if self.load_game() && matches!(self.screen, GameScreen::PauseMenu) {
-                    self.pending_exit_warning = None;
+                if self.load_game() && self.screen == GameScreen::Playing {
+                    self.exit_warning = false;
                     self.show_chronicle = false;
                     self.show_season_report = false;
                     self.show_factions = false;
                     self.show_frontier_details = false;
                     self.action_review = None;
-                    self.screen = GameScreen::Playing;
                 }
             }
             UiAction::DeleteSave => self.delete_save(),
@@ -224,7 +183,7 @@ impl Game {
                 self.show_realm_summary = false;
                 self.show_frontier_details = false;
                 self.action_review = None;
-                self.pending_exit_warning = None;
+                self.exit_warning = false;
                 self.screen = GameScreen::Title;
             }
             UiAction::SetMapOverlay(overlay) => {
@@ -282,6 +241,36 @@ impl Game {
             }
             UiAction::AdvanceSeason => self.advance_season(),
             _ => unreachable!("non-gameplay action routed to gameplay handler"),
+        }
+    }
+
+    /// What Escape closes this frame, if anything; otherwise it is left to
+    /// open the shared menu.
+    pub(super) fn escape_action(&self) -> Option<UiAction> {
+        if self.exit_warning {
+            Some(UiAction::CancelPendingExit)
+        } else if self.reading.is_some() {
+            Some(UiAction::CloseReading)
+        } else if self.show_focus_choices {
+            Some(UiAction::ToggleFocusChoices)
+        } else if self.action_review.is_some() {
+            Some(UiAction::CancelActionReview)
+        } else if self.session.pending_event.is_some() || self.session.endgame_summary.is_some() {
+            None
+        } else if self.show_factions {
+            Some(UiAction::ToggleFactionPanel)
+        } else if self.show_chronicle {
+            Some(UiAction::ToggleChronicle)
+        } else if self.show_season_report {
+            Some(UiAction::ToggleSeasonReport)
+        } else if self.show_help {
+            Some(UiAction::ToggleHelp)
+        } else if self.show_realm_summary {
+            Some(UiAction::ToggleRealmSummary)
+        } else if self.show_frontier_details {
+            Some(UiAction::ToggleFrontierDetails)
+        } else {
+            None
         }
     }
 }

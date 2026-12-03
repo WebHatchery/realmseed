@@ -26,7 +26,8 @@ pub(super) fn begin_capture_scene(game: &mut Game, scene: &str) {
         }
         "pause" => {
             game.session = GameSession::new(&game.data);
-            game.screen = GameScreen::PauseMenu;
+            game.screen = GameScreen::Playing;
+            macroquad_toolkit::menu::open();
         }
         "sprite_showcase" => {
             game.session = GameSession::new(&game.data);

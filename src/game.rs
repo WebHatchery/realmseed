@@ -3,8 +3,8 @@
 use crate::data::GameData;
 use crate::state::{migrate_save_value, GameSession, SaveData};
 use crate::ui::{
-    self, ActionReview, ExitWarningTarget, FactionView, FrontierDetailsTab, MapOverlay,
-    MapSpriteTextures, MenuContext, PauseMenuContext, UiAction, UiContext,
+    self, ActionReview, ExitWarningContext, FactionView, FrontierDetailsTab, MapOverlay,
+    MapSpriteTextures, MenuContext, UiAction, UiContext,
 };
 use macroquad::prelude::*;
 use macroquad_toolkit::assets::AssetManager;
@@ -51,8 +51,8 @@ pub struct Game {
     capture_sprite_showcase: bool,
     map_overlay: MapOverlay,
     screen: GameScreen,
-    fullscreen: bool,
-    pending_exit_warning: Option<ExitWarningTarget>,
+    /// The save-before-leaving prompt is up (Exit to Menu without a recent save).
+    exit_warning: bool,
     last_save_at: Option<f64>,
     touch_gesture: TouchGesture,
     touch_claimed: bool,
@@ -62,21 +62,30 @@ pub struct Game {
 enum GameScreen {
     Title,
     Playing,
-    PauseMenu,
-    Settings(SettingsReturn),
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum SettingsReturn {
-    Title,
-    PauseMenu,
 }
 
 const SAVE_WARNING_WINDOW_SECS: f64 = 60.0;
 
 impl Game {
     pub fn analytics_playing(&self) -> bool {
+        self.screen == GameScreen::Playing && !self.exit_warning
+    }
+
+    /// A campaign is open: the shared menu offers Exit to Menu.
+    pub fn in_game(&self) -> bool {
         self.screen == GameScreen::Playing
+    }
+
+    /// React to the shared Escape menu.
+    pub fn handle_menu(&mut self, event: macroquad_toolkit::menu::MenuEvent) {
+        use macroquad_toolkit::menu::MenuEvent;
+        match event {
+            MenuEvent::ExitToMenu => self.request_guarded_exit(),
+            MenuEvent::SettingsApplied(_) => {}
+            MenuEvent::Action("save") => self.events.push(UiAction::Save),
+            MenuEvent::Action("load") => self.events.push(UiAction::Load),
+            MenuEvent::Action(_) => {}
+        }
     }
 
     pub async fn new() -> Self {
@@ -142,8 +151,7 @@ impl Game {
             capture_sprite_showcase: false,
             map_overlay: MapOverlay::Realm,
             screen: GameScreen::Title,
-            fullscreen: false,
-            pending_exit_warning: None,
+            exit_warning: false,
             last_save_at: None,
             touch_gesture: TouchGesture::new(),
             touch_claimed: false,
@@ -179,13 +187,9 @@ impl Game {
                     self.events.push(UiAction::ContinueGame);
                 }
             }
-            GameScreen::Settings(_) => {
-                if input.escape_pressed {
-                    self.events.push(UiAction::CloseSettings);
-                }
-            }
             GameScreen::Playing => {
-                let modal_open = self.session.pending_event.is_some()
+                let modal_open = self.exit_warning
+                    || self.session.pending_event.is_some()
                     || self.session.endgame_summary.is_some()
                     || self.show_chronicle
                     || self.show_season_report
@@ -196,31 +200,12 @@ impl Game {
                     || self.show_realm_summary
                     || self.show_frontier_details
                     || self.action_review.is_some();
-                if input.escape_pressed && self.reading.is_some() {
-                    self.events.push(UiAction::CloseReading);
-                } else if input.escape_pressed && self.show_focus_choices {
-                    self.events.push(UiAction::ToggleFocusChoices);
-                } else if input.escape_pressed && self.action_review.is_some() {
-                    self.events.push(UiAction::CancelActionReview);
-                } else if input.escape_pressed && self.session.pending_event.is_none() {
-                    if self.session.endgame_summary.is_some() {
-                        // The completed campaign keeps its visible recovery controls.
-                    } else if self.show_factions {
-                        self.events.push(UiAction::ToggleFactionPanel);
-                    } else if self.show_chronicle {
-                        self.events.push(UiAction::ToggleChronicle);
-                    } else if self.show_season_report {
-                        self.events.push(UiAction::ToggleSeasonReport);
-                    } else if self.show_help {
-                        self.events.push(UiAction::ToggleHelp);
-                    } else if self.show_realm_summary {
-                        self.events.push(UiAction::ToggleRealmSummary);
-                    } else if self.show_frontier_details {
-                        self.events.push(UiAction::ToggleFrontierDetails);
-                    } else {
-                        self.events.push(UiAction::OpenPauseMenu);
+                if let Some(action) = self.escape_action() {
+                    if macroquad_toolkit::menu::take_escape() {
+                        self.events.push(action);
                     }
-                } else if !modal_open {
+                }
+                if !modal_open {
                     if touch_frame.claimed {
                         self.pan_map(touch_frame.pan / viewport.scale);
                         if (touch_frame.scale - 1.0).abs() > f32::EPSILON {
@@ -256,15 +241,6 @@ impl Game {
                     self.camera.update(dt, false);
                 }
             }
-            GameScreen::PauseMenu => {
-                if input.escape_pressed {
-                    if self.pending_exit_warning.is_some() {
-                        self.events.push(UiAction::CancelPendingExit);
-                    } else {
-                        self.events.push(UiAction::ClosePauseMenu);
-                    }
-                }
-            }
         }
 
         let actions: Vec<UiAction> = self.events.drain().collect();
@@ -282,20 +258,11 @@ impl Game {
                 data: &self.data,
                 title_texture: self.assets.get_texture("title_image"),
                 save_exists: self.save_exists,
-                fullscreen: self.fullscreen,
                 pointer,
                 ui: virtual_ui,
             }),
-            GameScreen::Settings(_) => ui::draw_settings_page(MenuContext {
-                data: &self.data,
-                title_texture: self.assets.get_texture("title_image"),
-                save_exists: self.save_exists,
-                fullscreen: self.fullscreen,
-                pointer,
-                ui: virtual_ui,
-            }),
-            GameScreen::Playing | GameScreen::PauseMenu => {
-                let paused = matches!(self.screen, GameScreen::PauseMenu);
+            GameScreen::Playing => {
+                let paused = self.exit_warning;
                 let ctx = UiContext {
                     data: &self.data,
                     session: &self.session,
@@ -336,10 +303,8 @@ impl Game {
 
                 let mut actions = ui::draw_game_ui(ctx, &mut self.hover_tooltip);
                 if paused {
-                    actions.extend(ui::draw_pause_menu(PauseMenuContext {
+                    actions.extend(ui::draw_exit_warning(ExitWarningContext {
                         data: &self.data,
-                        save_exists: self.save_exists,
-                        pending_exit_warning: self.pending_exit_warning,
                         pointer,
                         ui: virtual_ui,
                     }));
@@ -520,12 +485,11 @@ impl Game {
         self.save_slots = get_save_slots(&self.data.config.game_name);
     }
 
-    fn request_guarded_exit(&mut self, target: ExitWarningTarget) {
+    fn request_guarded_exit(&mut self) {
         if self.has_recent_save() {
-            self.complete_exit_target(target);
+            self.return_to_title();
         } else {
-            self.pending_exit_warning = Some(target);
-            self.screen = GameScreen::PauseMenu;
+            self.exit_warning = true;
         }
     }
 
@@ -535,23 +499,10 @@ impl Game {
             .unwrap_or(false)
     }
 
-    fn complete_pending_exit(&mut self) {
-        if let Some(target) = self.pending_exit_warning.take() {
-            self.complete_exit_target(target);
-        }
-    }
-
-    fn complete_exit_target(&mut self, target: ExitWarningTarget) {
-        self.pending_exit_warning = None;
-        match target {
-            ExitWarningTarget::Title => {
-                self.show_chronicle = false;
-                self.show_factions = false;
-                self.screen = GameScreen::Title;
-            }
-            ExitWarningTarget::ExitGame => {
-                macroquad::miniquad::window::request_quit();
-            }
-        }
+    fn return_to_title(&mut self) {
+        self.exit_warning = false;
+        self.show_chronicle = false;
+        self.show_factions = false;
+        self.screen = GameScreen::Title;
     }
 }
