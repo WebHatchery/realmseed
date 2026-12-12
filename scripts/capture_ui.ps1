@@ -7,7 +7,8 @@
     debug exe and drives it through the env-var capture hook
     (REALMSEED_CAPTURE_*) provided by macroquad_toolkit::capture in
     src/main.rs. Game::begin_capture_scene seeds the title screen, gameplay
-    (fresh campaign), or the pause menu depending on the scene name.
+    (fresh campaign), pause menu, or title/in-game Settings page depending on
+    the scene name.
 
 .EXAMPLE
     ./scripts/capture_ui.ps1

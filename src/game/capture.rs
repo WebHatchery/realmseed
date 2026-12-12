@@ -29,6 +29,15 @@ pub(super) fn begin_capture_scene(game: &mut Game, scene: &str) {
             game.screen = GameScreen::Playing;
             macroquad_toolkit::menu::open();
         }
+        "settings" => {
+            game.screen = GameScreen::Title;
+            macroquad_toolkit::menu::open_settings();
+        }
+        "in_game_settings" => {
+            game.session = GameSession::new(&game.data);
+            game.screen = GameScreen::Playing;
+            macroquad_toolkit::menu::open_settings();
+        }
         "sprite_showcase" => {
             game.session = GameSession::new(&game.data);
             let showcase_sites = [

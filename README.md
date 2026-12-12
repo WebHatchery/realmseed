@@ -111,7 +111,8 @@ opens generic explanations from events or Help. The ending shows one score and
 one set of legacy facts, with Restart and Title always reachable. Lost settlements and final-tier cities
 retain their status without presenting an impossible upgrade.
 
-The layout targets 1920×1080, with a 1600×900 default desktop window. From
+The layout targets 1920×1080; startup requests that size. Windows may constrain
+the decorated client to its work area. From
 1280×720 through 1920×1080, each layout unit occupies one window pixel, giving
 the map and inspector more room as the window grows. Above 1920×1080, the UI
 scales proportionally to the limiting dimension. Below 1280×720, the UI scales
